@@ -1,4 +1,6 @@
 [tools]
+elixir = "1.20.4-otp-29"
+erlang = "29.1.2"
 go = "1.27.4"
 python = "3.14.9"
 ruby = "4.0.10"

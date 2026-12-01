@@ -1,0 +1,70 @@
+# Day1
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Setup
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "1", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solve
+
+```elixir
+defmodule Day1 do
+  @num_ids 3
+
+  def parse(data) do
+    data
+    |> String.split("\n", trim: true)
+    |> Enum.map(&String.to_integer/1)
+  end
+
+  def top_n_mult(nums, sorter) do
+    nums
+    |> Enum.frequencies()
+    |> Enum.sort_by(fn {_k, v} -> v end, sorter)
+    |> Enum.take(@num_ids)
+    |> Enum.map(fn {n, _f} -> n end)
+    |> Enum.reduce(&*/2)
+  end
+
+  def solve(data) do
+    nums = parse(data)
+    nums |> top_n_mult(:desc) |> IO.inspect(label: "res1 >>>")
+    nums |> top_n_mult(:asc) |> IO.inspect(label: "res2 >>>")
+  end
+end
+
+test_data =
+"""
+57
+57
+55
+57
+76
+78
+57
+45
+43
+78
+43
+76
+43
+78
+57
+45
+57
+76
+43
+43
+76
+"""
+
+Day1.solve(test_data)
+Day1.solve(data)
+```
