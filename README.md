@@ -11,6 +11,9 @@ Sometimes trying new ones.
 - [AoC 2021](2021/README.md)
 - [AoC 2022](2022/README.md)
 - [AoC 2023](2023/README.md)
+- [AoC 2024](2024/README.md)
+- [AoC 2025](2025/README.md)
+- [AoC 2026](2026/README.md)
 
 ## Getting inputs:
 Don't forget to add/update your **.secrets** then run:
