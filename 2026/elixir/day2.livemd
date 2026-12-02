@@ -1,0 +1,72 @@
+# Day2
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Setup
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "2", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solve
+
+```elixir
+defmodule Day2 do
+  @waypoints "roygbv"
+  @size String.length(@waypoints)
+  @wp @waypoints |> String.split("", trim: true) |> Enum.with_index() |> Map.new()
+
+  def parse(data) do
+    data |> String.split("", trim: true)
+  end
+
+  def solve(data) do
+    dd = parse(data)
+    r1 = run(dd)
+    r2 = dd |> sort() |> run()
+
+    {r1, r2}
+  end
+
+  def run(pd) do
+    Enum.reduce(pd, 0, fn point, res ->
+      res + step(point, res)
+    end)
+  end
+
+  def step(point, pos) do
+    rel_pos = rem(pos, @size)
+    new_pos = @wp[point]
+
+    if new_pos > rel_pos do
+      new_pos - rel_pos
+    else
+      new_pos + @size - rel_pos
+    end
+  end
+
+  def sort(data) do
+    Enum.sort_by(data, fn el ->
+      rem(@size + @wp[el] - 1, @size)
+    end, :desc)
+  end
+end
+
+Day2.solve("obbvb") |> IO.inspect(label: "test 1")
+Day2.solve("roygbv") |> IO.inspect(label: "test 2")
+Day2.solve("vbgyor") |> IO.inspect(label: "test 3")
+Day2.solve("vvvvvv") |> IO.inspect(label: "test 4")
+
+Day2.solve("rybryb") |> IO.inspect(label: "test 5")
+Day2.solve("vrvbvg") |> IO.inspect(label: "test 6")
+Day2.solve("groovyyoyo") |> IO.inspect(label: "test 7")
+Day2.solve("roygbvroygbvroygbv") |> IO.inspect(label: "test 8")
+
+# {3362, 5509}
+Day2.solve(data)
+
+```
