@@ -1,0 +1,163 @@
+# Day3
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Setup
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "3", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solve
+
+```elixir
+  defmodule Day3 do
+    def parse(data) do
+      rows = data |> String.split("\n", trim: true)
+      size = length(rows) - 1
+
+      dd = rows
+        |> Enum.with_index()
+        |> Enum.reduce(MapSet.new(), fn {row, rind}, acc ->
+          row
+          |> String.split("", trim: true)
+          |> Enum.with_index()
+          |> Enum.reduce(acc, fn {el, cind}, acc ->
+            if el == "#", do: MapSet.put(acc, {cind, rind}), else: acc
+          end)
+        end)
+
+      {dd, size}
+    end
+
+    def solve(data, part \\ :part1) do
+      {dd, size} = parse(data)
+
+      Enum.reduce(dd, 0, fn point, acc ->
+        squares = rotated(point, size, part)
+
+        Enum.reduce(squares, acc, fn square, acc ->
+          exist?(square, dd) && acc + 1 || acc
+        end)
+      end)
+    end
+
+    def exist?(square, data) do
+      Enum.all?(square, fn {px, py} -> MapSet.member?(data, {px, py}) end)
+    end
+
+    def rotated({sx, sy}, size, part) do
+      for delta <- 1..size, reduce: [] do
+        acc ->
+          for {dx, dy} <- perm(delta, part), reduce: acc do
+            acc ->
+              {p2x, p2y} = {sx+dx, sy+dy}
+              {p3x, p3y} = {p2x-dy, p2y+dx}
+              {p4x, p4y} = {sx-dy, sy+dx}
+
+              if p4x >=0 and p2x <= size and p3y <= size do
+                [[{sx, sy}, {p2x, p2y}, {p3x, p3y}, {p4x, p4y}] | acc]
+              else
+                acc
+              end
+          end
+      end
+    end
+
+    def perm(delta, :part1), do: [{delta, 0}]
+
+    def perm(delta, :part2) do
+      for mid <- 0..delta-1//1 do
+        {delta - mid, 0 + mid}
+      end
+    end
+
+    def perm(_, _), do: raise "bad part argument"
+  end
+
+tdata1 = """
+#.###
+.##.#
+##.##
+.#.#.
+.##.#
+"""
+
+tdata2 = """
+#...#..
+.......
+..#...#
+.......
+#...#..
+.......
+..#...#
+"""
+
+tdata4 = """
+#####
+#####
+#####
+#####
+#####
+"""
+
+tdata5 = """
+#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..#
+"""
+
+tdata6 = """
+.#...
+....#
+.....
+#....
+...#.
+"""
+
+tdata7 = """
+..#..
+.#.#.
+#.#.#
+.....
+..#..
+"""
+
+tdata8 = """
+..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#..
+"""
+
+tdata9 = """
+#######
+#######
+#######
+#######
+#######
+#######
+#######
+"""
+
+Day3.solve(tdata5, :part1) |> IO.inspect(label: "test 5, part1")
+Day3.solve(tdata5, :part2) |> IO.inspect(label: "test 5, part2")
+Day3.solve(tdata8, :part2) |> IO.inspect(label: "test 8, part2")
+Day3.solve(tdata4, :part1) |> IO.inspect(label: "test 9, part1")
+Day3.solve(tdata9, :part2) |> IO.inspect(label: "test 9, part2")
+
+Day3.solve(data, :part1) |> IO.inspect(label: "Res, part1")
+Day3.solve(data, :part2) |> IO.inspect(label: "Res, part2")
+
+```
