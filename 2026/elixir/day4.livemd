@@ -1,0 +1,131 @@
+# Day4
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Section
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "4", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solve
+
+```elixir
+defmodule Day4 do
+  def task1(data) do
+    data
+    |> String.split("\n", trim: true)
+    |> solve()
+  end
+
+  def task2(data) do
+    data
+    |> String.split("\n", trim: true)
+    |> Enum.join()
+    |> List.wrap()
+    |> solve()
+  end
+
+  def solve(data) do
+    data
+    |> Enum.map(fn row ->
+      row |> String.graphemes() |> find_min()
+    end)
+    |> Enum.sum_by(fn {n, _pat} -> n end)
+  end
+
+  def find_min(row) do
+    Enum.reduce_while(1..length(row), false, fn n, _acc ->
+      case try_split(row, n) do
+        {true, n, pat} ->
+          {:halt, {n, pat}}
+        {false, 0} ->
+          {:cont, false}
+      end
+    end)
+  end
+
+  def try_split(row, n) do
+    chunks = Enum.chunk_every(row, n, n, Stream.cycle(["?"]))
+    match?([], chunks, true)
+  end
+
+  def match?(_patt, _rest, false) do
+    {false, 0}
+  end
+
+  def match?([], [nxt | rest], true) do
+    match?(nxt, rest, true)
+  end
+
+  def match?(pattern, [], true) do
+    {true, length(pattern), pattern}
+  end
+
+  def match?(pattern, [nxt | rest], true) do
+    case two_match?(pattern, nxt) do
+      {true, draft} ->
+        new_patt = Enum.reverse(draft)
+        match?(new_patt, rest, true)
+      {false, _pair} ->
+        match?(nxt, rest, false)
+    end
+  end
+
+  def two_match?(a, b) do
+    [a, b]
+    |> Enum.zip()
+    |> Enum.reduce_while({true, []}, fn seg, {_check, acc} ->
+      {check, def} = char_match?(seg)
+
+      if check do
+        {:cont, {true, [def | acc]}}
+      else
+        {:halt, {false, [def | acc]}}
+      end
+    end)
+  end
+
+  def char_match?({"?", "?"}), do: {true, "?"}
+  def char_match?({"?", def}), do: {true, def}
+  def char_match?({def, "?"}), do: {true, def}
+  def char_match?({same, same}), do: {true, same}
+  def char_match?({_, _}), do: {false, :no_match}
+end
+
+tdata = """
+rgbrgbrgbr
+?rv
+o??v???y
+??bg?v??
+??b?????
+???
+"""
+
+tdata2 = """
+rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r
+"""
+
+Day4.task1(tdata) |> IO.inspect(label: "test 1")
+Day4.task2(tdata2) |> IO.inspect(label: "test 2")
+Day4.task1(data) |> IO.inspect(label: "task 1")
+Day4.task2(data) |> IO.inspect(label: "task 2")
+
+```
