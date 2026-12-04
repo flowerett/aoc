@@ -32,51 +32,37 @@ defmodule Day4 do
 
   def solve(data) do
     data
-    |> Enum.map(fn row ->
-      row |> String.graphemes() |> find_min()
-    end)
-    |> Enum.sum_by(fn {n, _pat} -> n end)
+    |> Enum.map(fn row -> row |> String.graphemes() |> find_min() end)
+    |> Enum.sum()
   end
 
   def find_min(row) do
     Enum.reduce_while(1..length(row), false, fn n, _acc ->
-      case try_split(row, n) do
-        {true, n, pat} ->
-          {:halt, {n, pat}}
-        {false, 0} ->
+      case lazy_split(row, n) do
+        false ->
           {:cont, false}
+        _patt ->
+          #length(patt) and 'n' are the same
+          {:halt, n}
       end
     end)
   end
 
-  def try_split(row, n) do
-    chunks = Enum.chunk_every(row, n, n, Stream.cycle(["?"]))
-    match?([], chunks, true)
+  # lazy build chunks to save calculations on long strings
+  def lazy_split(row, n) do
+    row
+    |> Stream.chunk_every(n, n, Stream.cycle(["?"]))
+    |> Enum.reduce_while(nil, fn
+      chunk, nil -> {:cont, chunk}
+      chunk, patt ->
+        case chunks_match?(patt, chunk) do
+          {true, draft} -> {:cont, Enum.reverse(draft)}
+          {false, _} -> {:halt, false}
+        end
+    end)
   end
 
-  def match?(_patt, _rest, false) do
-    {false, 0}
-  end
-
-  def match?([], [nxt | rest], true) do
-    match?(nxt, rest, true)
-  end
-
-  def match?(pattern, [], true) do
-    {true, length(pattern), pattern}
-  end
-
-  def match?(pattern, [nxt | rest], true) do
-    case two_match?(pattern, nxt) do
-      {true, draft} ->
-        new_patt = Enum.reverse(draft)
-        match?(new_patt, rest, true)
-      {false, _pair} ->
-        match?(nxt, rest, false)
-    end
-  end
-
-  def two_match?(a, b) do
+  def chunks_match?(a, b) do
     [a, b]
     |> Enum.zip()
     |> Enum.reduce_while({true, []}, fn seg, {_check, acc} ->
