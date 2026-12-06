@@ -1,0 +1,96 @@
+# Day5
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Setup
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "5", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solution
+
+```elixir
+defmodule Day5 do
+  @max 9999
+
+  def parse(data) do
+    data
+    |> String.split(" ", trim: true)
+    |> Enum.map(fn el ->
+      el = el |> String.trim_leading("[") |> String.trim_trailing("]")
+      to_cmd(el)
+    end)
+  end
+
+  def to_cmd("oct"), do: :oct
+  def to_cmd("bksp"), do: :bksp
+  def to_cmd("*" <> num), do: {:mul, String.to_integer(num)}
+  def to_cmd("/" <> num), do: {:div, String.to_integer(num)}
+  def to_cmd(<<a::binary-size(1),"->",b::binary-size(1)>>), do: {:replace, a, b}
+  def to_cmd(<<a::binary-size(1)>>), do: {:int, String.to_integer(a)}
+
+  def solve(data, rounds) do
+    buttons = parse(data)
+    start = MapSet.new([0])
+
+    0
+    |> Stream.iterate(&(&1 + 1))
+    |> Enum.reduce_while(start, fn i, seen ->
+      next = for variant <- seen, btn <- buttons, reduce: start do
+        acc ->
+          res = press(variant, btn)
+
+          if res <= @max and not MapSet.member?(seen, res) do
+             MapSet.put(acc, res)
+          else
+            acc
+          end
+      end
+
+      if MapSet.size(next) > 1 and i < rounds do
+        {:cont, MapSet.union(seen, next)}
+      else
+        {:halt, seen}
+      end
+    end)
+    |> Enum.sum()
+  end
+
+  def press(0, {:int, num}), do: num
+  def press(val, {:int, num}), do: val * 10 + num
+  def press(val, {:mul, n}), do: val * n
+  def press(val, {:div, n}), do: div(val, n)
+  def press(val, {:replace, from, to}) do
+    val
+    |> Integer.to_string()
+    |> String.replace(from, to)
+    |> String.to_integer()
+  end
+
+  def press(val, :oct) do
+    val
+    |> Integer.to_string(8)
+    |> String.to_integer()
+  end
+
+  def press(val, :bksp), do: div(val, 10)
+end
+
+# 4268
+# 35332647 - 15
+# r1: 26341
+# r2: 40190719
+
+tdata = "[9] [*9] [/2] [1->9] [oct] [bksp]"
+
+Day5.solve(tdata, 3) |> IO.inspect(label: "test 1")
+Day5.solve(tdata, :infinity) |> IO.inspect(label: "test 2")
+
+Day5.solve(data, 3) |> IO.inspect(label: "Task 1")
+Day5.solve(data, :infinity) |> IO.inspect(label: "Task 2")
+```
