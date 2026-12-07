@@ -15,66 +15,113 @@ Mix.install([
 ## Solution
 
 ```elixir
+defmodule Rational do
+  def new(n, d \\ 1) do
+    g = Integer.gcd(n, d)
+    g = if d < 0, do: -g, else: g
+    {div(n, g), div(d, g)}
+  end
+
+  def add({a, b}, {c, d}), do: new(a * d + c * b, b * d)
+  def sub({a, b}, {c, d}), do: new(a * d - c * b, b * d)
+  def mul({a, b}, {c, d}), do: new(a * c, b * d)
+  def inv({a, b}), do: new(b, a)
+  def zero?({0, _}), do: true
+  def zero?(_), do: false
+end
+
 defmodule Day7 do
-  def parse(data) do
-    data
-    |> String.split("\n", trim: true)
-    |> Enum.map(fn row ->
-      [key, rest] = String.split(row, " is ", trim: true)
-      {key, cmd(rest)}
+  def run(data, target) do
+    rules =
+      data
+      |> String.split("\n", trim: true)
+      |> Enum.flat_map(&parse/1)
+
+    [x, y] = for axis <- [0, 1], do: solve(rules, axis, target)
+    {fmt(x), fmt(y)}
+  end
+
+  defp parse(line) do
+    cond do
+      m = Regex.run(~r/^(\w+) is at (-?\d+),(-?\d+)$/, line) ->
+        [_, n, x, y] = m
+        [{:at, n, {String.to_integer(x), String.to_integer(y)}}]
+
+      m = Regex.run(~r/^(\w+) is ([+-]?\d+),([+-]?\d+) from (\w+)$/, line) ->
+        [_, n, dx, dy, p] = m
+        [{:from, n, {String.to_integer(dx), String.to_integer(dy)}, p}]
+
+      m = Regex.run(~r/^(\w+) is between (\w+) and (\w+)$/, line) ->
+        [_, n, a, b] = m
+        [{:between, n, a, b}]
+    end
+  end
+
+  defp equation(terms, rhs) do
+    terms
+    |> Enum.reduce(%{}, fn {v, c}, acc ->
+      Map.update(acc, v, Rational.new(c), &Rational.add(&1, Rational.new(c)))
     end)
+    |> Enum.reject(fn {_, c} -> Rational.zero?(c) end)
     |> Map.new()
+    |> Map.put(:rhs, Rational.new(rhs))
   end
 
-  def cmd(<<"at " <> coords>>) do
-    [x,y] = coords |> String.split(",") |> Enum.map(&String.to_integer/1)
-    {:at, x, y}
+  # N is at c -> N = c
+  defp to_equation({:at, n, {x, y}}, axis),
+    do: equation([{n, 1}], Enum.at([x, y], axis))
+
+  # N is d from P ->  N - P = d
+  defp to_equation({:from, n, {dx, dy}, p}, axis),
+    do: equation([{n, 1}, {p, -1}], Enum.at([dx, dy], axis))
+
+  # N is between A,B ->  2N - A - B = 0
+  defp to_equation({:between, n, a, b}, _axis),
+    do: equation([{n, 2}, {a, -1}, {b, -1}], 0)
+
+  defp solve(rules, axis, target) do
+    rows = Enum.map(rules, &to_equation(&1, axis))
+
+    vars =
+      rows
+      |> Enum.flat_map(&Map.keys/1)
+      |> Enum.reject(&(&1 == :rhs))
+      |> Enum.uniq()
+
+    {done, _rest} =
+      Enum.reduce(vars, {[], rows}, fn v, {done, rest} ->
+        case Enum.split_with(rest, &Map.has_key?(&1, v)) do
+          {[], _} ->
+            {done, rest}
+
+          {[p | others], zeros} ->
+            p = scale(p, Rational.inv(p[v]))
+            clear = fn r -> if Map.has_key?(r, v), do: sub_row(r, scale(p, r[v])), else: r end
+
+            {Enum.map(done, fn {pv, r} -> {pv, clear.(r)} end) ++ [{v, p}],
+             Enum.map(others, clear) ++ zeros}
+        end
+      end)
+
+
+    {_k, row} = Enum.find(done, fn {k, _v} -> k == target end)
+    row[:rhs]
   end
 
-  def cmd(<<"between " <> points>>) do
-    [a,b] = points |> String.split(" and ") #|> Enum.map(&String.to_integer/1)
-    {:between, a, b}
+  defp scale(row, f), do: Map.new(row, fn {k, c} -> {k, Rational.mul(c, f)} end)
+
+  defp sub_row(a, b) do
+    b
+    |> Enum.reduce(a, fn {k, y}, acc ->
+      Map.update(acc, k, Rational.sub({0, 1}, y), &Rational.sub(&1, y))
+    end)
+    |> Enum.reject(fn {_, c} -> Rational.zero?(c) end)
+    |> Map.new()
+    |> Map.put_new(:rhs, {0, 1})
   end
 
-  def cmd(from) do
-    [coords, point] = String.split(from, " from ")
-    [x, y] = String.split(coords, ",") |> Enum.map(&String.to_integer/1)
-    {:from, x, y, point}
-  end
-
-  def part1(data) do
-    dd = parse(data)
-    find(dd, dd["SHOVEL"])
-  end
-
-  def find(_dd, {:at, x, y}), do: {x, y}
-  
-  def find(dd, {:from, dx, dy, p}) do
-    if Map.has_key?(dd, p) do
-      {x, y} = find(dd, dd[p])
-      {x+dx, y+dy}
-    else
-      IO.puts("unknown #{p}")
-      raise "unknown point from!"
-    end
-  end
-
-  def find(dd, {:between, a, b}) do
-    if Map.has_key?(dd, a) and Map.has_key?(dd, b) do
-      {xa, ya} = find(dd, dd[a])
-      {xb, yb} = find(dd, dd[b])
-  
-      [xa,xb]=Enum.sort([xa, xb])
-      [ya,yb]=Enum.sort([ya, yb])
-      dx=div(xb-xa, 2)
-      dy=div(yb-ya, 2)
-      
-      {xa+dx, ya+dy}
-    else
-      IO.puts("unknown #{a} or #{b}")
-      raise "unknown point between!"
-    end
-  end
+  defp fmt({n, 1}), do: n
+  defp fmt({n, d}), do: n / d
 end
 
 tdata = """
@@ -88,11 +135,7 @@ F is at 9960,13817
 D is between E and B
 """
 
-
-# test: 10185,13797
-# task1: 17193, 13857
-
-Day7.part1(data)
+Day7.run(tdata, "SHOVEL") |> IO.inspect(label: "Test: ")
+Day7.run(data, "SHOVEL") |> IO.inspect(label: "Task 1: ")
+Day7.run(data, "X") |> IO.inspect(label: "Task 2: ")
 ```
-
-<!-- livebook:{"offset":1887,"stamp":{"token":"XCP.7_jQgNUct0vepz670ren2dkoKbvMtXFBd2cFFOCGQHnltbTcpgPtXh9Naxx2SsY1wn1NfguOEpx878NhrN6b3bZIkz-g57ZNEl21PlhCOdSrk6Gn3w","version":2}} -->

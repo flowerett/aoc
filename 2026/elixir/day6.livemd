@@ -22,7 +22,7 @@ defmodule Day6 do
     |> Enum.map(fn row ->
       [id, n] = String.split(row, "-", trim: true)
 
-      nbh = n 
+      nbh = n
         |> String.split(",", trim: true)
         |> Enum.map(&String.to_integer/1)
         |> MapSet.new()
@@ -45,7 +45,7 @@ defmodule Day6 do
   def task1(data) do
     g = data |> parse() |> graph()
 
-    corners = g 
+    corners = g
       |> Enum.filter(fn {_k, v} -> MapSet.size(v) == 2 end)
       |> Enum.map(fn {id, _} -> id end)
 
@@ -68,7 +68,7 @@ defmodule Day6 do
             {:queue.in(next_id, acc_q), MapSet.put(acc_seen, next_id)}
           end
         end)
-        
+
         bfs(g, nq, nseen, id)
 
       {:empty, _nq} ->
@@ -90,5 +90,3 @@ tdata = """
 
 Day6.task1(data)
 ```
-
-<!-- livebook:{"offset":1736,"stamp":{"token":"XCP.nY8Ahy8Zbd4Jr1sfs0vgu8DgiCJjx9abH99GKMK8QUucDHbMpz6b_5sSRu1ayT1s7uf5jehDGOMNiIndCg4aKxsCvcHPlDMMS74pFghz0UAnxHkZOA","version":2}} -->
