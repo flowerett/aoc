@@ -1,0 +1,94 @@
+# Day6
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Section
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "6", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solution
+
+```elixir
+defmodule Day6 do
+  def parse(data) do
+    data
+    |> String.split("\n", trim: true)
+    |> Enum.map(fn row ->
+      [id, n] = String.split(row, "-", trim: true)
+
+      nbh = n 
+        |> String.split(",", trim: true)
+        |> Enum.map(&String.to_integer/1)
+        |> MapSet.new()
+
+      {String.to_integer(id), nbh}
+    end)
+    |> Map.new()
+  end
+
+  def graph(dd) do
+    dd
+    |> Enum.reduce(dd, fn {id, nbh}, acc ->
+      Enum.reduce(nbh, acc, fn el, acc ->
+        existing = Map.get(acc, el, MapSet.new())
+        Map.put(acc, el, MapSet.put(existing, id))
+      end)
+    end)
+  end
+
+  def task1(data) do
+    g = data |> parse() |> graph()
+
+    corners = g 
+      |> Enum.filter(fn {_k, v} -> MapSet.size(v) == 2 end)
+      |> Enum.map(fn {id, _} -> id end)
+
+    q = :queue.from_list(corners)
+    seen = MapSet.new(corners)
+
+    #when started from all corners simultaneously, we reach center as last point
+    bfs(g, q, seen, nil)
+  end
+
+  def bfs(g, q, seen, last) do
+    case :queue.out(q) do
+      {{:value, id}, nq} ->
+        next = g[id]
+
+        {nq, nseen} = Enum.reduce(next, {nq, seen}, fn next_id, {acc_q, acc_seen} ->
+          if MapSet.member?(seen, next_id) do
+            {acc_q, acc_seen}
+          else
+            {:queue.in(next_id, acc_q), MapSet.put(acc_seen, next_id)}
+          end
+        end)
+        
+        bfs(g, nq, nseen, id)
+
+      {:empty, _nq} ->
+        last
+    end
+  end
+end
+
+
+tdata = """
+7-8
+6-9,8
+1-4,6
+5-7,6,2
+9-2,4
+3-1
+8-3
+"""
+
+Day6.task1(data)
+```
+
+<!-- livebook:{"offset":1736,"stamp":{"token":"XCP.nY8Ahy8Zbd4Jr1sfs0vgu8DgiCJjx9abH99GKMK8QUucDHbMpz6b_5sSRu1ayT1s7uf5jehDGOMNiIndCg4aKxsCvcHPlDMMS74pFghz0UAnxHkZOA","version":2}} -->

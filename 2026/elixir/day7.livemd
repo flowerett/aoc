@@ -1,0 +1,98 @@
+# Day7
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Setup
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "7", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solution
+
+```elixir
+defmodule Day7 do
+  def parse(data) do
+    data
+    |> String.split("\n", trim: true)
+    |> Enum.map(fn row ->
+      [key, rest] = String.split(row, " is ", trim: true)
+      {key, cmd(rest)}
+    end)
+    |> Map.new()
+  end
+
+  def cmd(<<"at " <> coords>>) do
+    [x,y] = coords |> String.split(",") |> Enum.map(&String.to_integer/1)
+    {:at, x, y}
+  end
+
+  def cmd(<<"between " <> points>>) do
+    [a,b] = points |> String.split(" and ") #|> Enum.map(&String.to_integer/1)
+    {:between, a, b}
+  end
+
+  def cmd(from) do
+    [coords, point] = String.split(from, " from ")
+    [x, y] = String.split(coords, ",") |> Enum.map(&String.to_integer/1)
+    {:from, x, y, point}
+  end
+
+  def part1(data) do
+    dd = parse(data)
+    find(dd, dd["SHOVEL"])
+  end
+
+  def find(_dd, {:at, x, y}), do: {x, y}
+  
+  def find(dd, {:from, dx, dy, p}) do
+    if Map.has_key?(dd, p) do
+      {x, y} = find(dd, dd[p])
+      {x+dx, y+dy}
+    else
+      IO.puts("unknown #{p}")
+      raise "unknown point from!"
+    end
+  end
+
+  def find(dd, {:between, a, b}) do
+    if Map.has_key?(dd, a) and Map.has_key?(dd, b) do
+      {xa, ya} = find(dd, dd[a])
+      {xb, yb} = find(dd, dd[b])
+  
+      [xa,xb]=Enum.sort([xa, xb])
+      [ya,yb]=Enum.sort([ya, yb])
+      dx=div(xb-xa, 2)
+      dy=div(yb-ya, 2)
+      
+      {xa+dx, ya+dy}
+    else
+      IO.puts("unknown #{a} or #{b}")
+      raise "unknown point between!"
+    end
+  end
+end
+
+tdata = """
+A is at 10606,13707
+B is +17,-161 from A
+C is -91,+60 from D
+E is at 10379,13888
+G is +0,-0 from H
+SHOVEL is between F and C
+F is at 9960,13817
+D is between E and B
+"""
+
+
+# test: 10185,13797
+# task1: 17193, 13857
+
+Day7.part1(data)
+```
+
+<!-- livebook:{"offset":1887,"stamp":{"token":"XCP.7_jQgNUct0vepz670ren2dkoKbvMtXFBd2cFFOCGQHnltbTcpgPtXh9Naxx2SsY1wn1NfguOEpx878NhrN6b3bZIkz-g57ZNEl21PlhCOdSrk6Gn3w","version":2}} -->
