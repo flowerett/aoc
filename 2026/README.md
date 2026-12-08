@@ -14,6 +14,7 @@ https://adventofcode.com/2026
 | 05 - Rhythmic Factory     | [✓][05ex] | DP                   |
 | 06 - Obscured Airfield    | [✓][06ex] | Graph, BFS           |
 | 07 - Lava Flows           | [✓][07ex] | Gaussian elimination |
+| 08 - Word Pass            | [✓][08ex] | Math, BinSearch      |
 
 
 [01ex]: elixir/day1.livemd
@@ -23,3 +24,4 @@ https://adventofcode.com/2026
 [05ex]: elixir/day5.livemd
 [06ex]: elixir/day6.livemd
 [07ex]: elixir/day7.livemd
+[08ex]: elixir/day8.livemd

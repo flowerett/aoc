@@ -1,0 +1,150 @@
+# Day8
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Setup
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "8", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solution
+
+```elixir
+defmodule Day8 do
+  def parse(data) do
+    [seed, st, len] = String.split(data, "\n", trim: true)
+    seed = String.trim_leading(seed, "Seed: ")
+    st = String.trim_leading(st, "Password start: ")
+    len = String.trim_leading(len, "Password length: ")
+    {String.graphemes(seed), String.to_integer(st), String.to_integer(len)}
+  end
+
+  def solve(data) do
+    {seed, pass_st, pass_len} = parse(data) |> IO.inspect(label: "inp: ")
+
+    mseed = seed
+      |> Enum.with_index()
+      |> Enum.map(fn {k, v} -> {v+1, k} end)
+      |> Map.new()
+
+    acc = {mseed, 1, map_size(mseed)}
+
+    Stream.iterate(1, &(&1 + 1))
+    |> Enum.reduce_while(acc, fn i, {seed, st, en} ->
+      next =
+        for step <- 1..i, reduce: seed do
+          acc ->
+            from = seed[st+step-1]
+            Map.put(acc, en+i-step+1, from)
+        end
+
+      if map_size(next) >= pass_st+pass_len do
+        {:halt, next}
+      else
+        {:cont, {next, st+1, en+i}}
+      end
+    end)
+    |> Enum.filter(fn {k, _v} -> k >= pass_st and k < pass_st+pass_len end)
+    |> Enum.sort_by(fn {k, _v} -> k end)
+    |> Enum.map(fn {_k, v} -> v end)
+    |> Enum.join("")
+  end
+
+  @doc """
+  Math:
+
+  Total length:
+    1+2+⋯+i= i(i+1) / 2
+
+  Target position k is:
+    d = k - L0
+    i(i+1) / 2 ≥ d
+
+  To solve, rearrange it into a quadratic equation:
+    i^2 + i −2d = 0
+    a = 1, b = 1, c = -2d
+
+  Solving as:
+    (-b + sqrt(b^2 - 4ac)) / 2a
+
+  With our coefficients:
+    (-1 + sqrt(1 + 8d)) / 2
+
+  Since i has to be a whole step number and ≥ the solution, we take ceil
+  """
+  def solve_fast(data, delta \\ 0) do
+    {seed, pass_st, pass_len} = parse(data)
+
+    seed_tuple = List.to_tuple(seed)
+    l0 = tuple_size(seed_tuple)
+    start = pass_st + delta
+
+    for k <- start..(start + pass_len - 1), into: "" do
+      char_at(seed_tuple, l0, k)
+    end
+  end
+
+  # math, shorter but with float -> integer conversion magic:
+  # defp char_at(seed, l0, k) when k <= l0, do: elem(seed, k - 1)
+
+  # defp char_at(seed, l0, k) do
+  #   d = k - l0
+  #   qres = (-1 + :math.sqrt(1 + 8 * d)) / 2
+  #   # ceil work for 10^14. for 10^16 needs res |> :math.ceil() |> trunc()
+  #   i = ceil(qres)
+
+  #   l_prev = l0 + div((i - 1) * i, 2)
+  #   p = k - l_prev
+  #   char_at(seed, l0, 2 * i - p)
+  # end
+
+  # binary search - a bit longer, but with integer logic
+  defp char_at(seed, l0, k) when k <= l0, do: elem(seed, k - 1)
+
+  defp char_at(seed, l0, k) do
+    d = k - l0
+    i = find_step(1, d, d)
+
+    # length of the string right before step i
+    l_prev = l0 + div((i - 1) * i, 2)
+
+    # character position in the block k
+    p = k - l_prev
+
+    # position in the initial seed
+    pos = 2 * i - p
+    char_at(seed, l0, pos)
+  end
+
+  defp find_step(lo, hi, _d) when lo == hi, do: lo
+
+  defp find_step(lo, hi, d) do
+    mid = div(lo + hi, 2)
+
+    if div(mid * (mid + 1), 2) >= d do
+      find_step(lo, mid, d)
+    else
+      find_step(mid + 1, hi, d)
+    end
+  end
+end
+
+tdata = """
+Seed: abcde
+Password start: 60
+Password length: 8
+"""
+
+Day8.solve(tdata) |> IO.inspect(label: "test 1")
+Day8.solve_fast(tdata, 100000000000000) |> IO.inspect(label: "test 2")
+
+Day8.solve(data) |> IO.inspect(label: "task 1")
+Day8.solve_fast(data, 100000000000000) |> IO.inspect(label: "task 2")
+
+
+```
