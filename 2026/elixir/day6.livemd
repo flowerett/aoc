@@ -75,6 +75,108 @@ defmodule Day6 do
         last
     end
   end
+
+  @known [{1, {11, 20}}, {2, {10, 22}}, {3, {12, 20}}]
+  @target 7
+
+  def task2(data, known \\ @known, target \\ @target) do
+    g = data |> parse() |> graph()
+
+    st = Enum.find_value(g, fn {id, v} -> if MapSet.size(v) == 2, do: id end)
+    [b, r] = MapSet.to_list(g[st])
+
+    grid = %{st => {0, 0}, b => {0, 1}, r => {1, 0}}
+    diag = unplaced_common(g, b, r, grid)
+    grid = Map.put(grid, diag, {1, 1})
+
+    grid = fill_top_two_rows(g, grid, 1, r, diag)
+    grid = fill_rows(g, grid, 2, b)
+
+    vars = transforms()
+
+    Enum.reduce_while(vars, grid, fn fun, grid ->
+      var = Map.new(grid, fn {id, coord} -> {id, fun.(coord)} end)
+
+      check =
+        known
+        |> Enum.map(fn {id, {x, y}} ->
+          {xr, yr} = var[id]
+          {x - xr, y - yr}
+        end)
+        |> Enum.uniq()
+
+      case check do
+        [{dx, dy}] ->
+          {tx, ty} = var[target]
+          {:halt, {tx + dx, ty + dy}}
+
+        _ ->
+          {:cont, var}
+      end
+    end)
+  end
+
+  def transforms do
+    [
+      fn {x, y} -> {x, y} end,
+      fn {x, y} -> {-y, x} end,
+      fn {x, y} -> {-x, -y} end,
+      fn {x, y} -> {y, -x} end,
+      fn {x, y} -> {-x, y} end,
+      fn {x, y} -> {-y, -x} end,
+      fn {x, y} -> {x, -y} end,
+      fn {x, y} -> {y, x} end
+    ]
+  end
+
+  defp unplaced_common(g, a, b, grid) do
+    MapSet.intersection(g[a], g[b])
+    |> Enum.find(&(not Map.has_key?(grid, &1)))
+  end
+
+  defp unplaced_single(g, id, grid) do
+    Enum.find(g[id], &(not Map.has_key?(grid, &1)))
+  end
+
+  # fill y=0 and y=1
+  defp fill_top_two_rows(g, grid, x, top_id, bot_id) do
+    case unplaced_single(g, top_id, grid) do
+      nil ->
+        grid
+
+      next_top ->
+        grid = Map.put(grid, next_top, {x + 1, 0})
+        next_bot = unplaced_common(g, bot_id, next_top, grid)
+        grid = Map.put(grid, next_bot, {x + 1, 1})
+        fill_top_two_rows(g, grid, x + 1, next_top, next_bot)
+    end
+  end
+
+  # fill remaining rows y >= 2 left -> right
+  defp fill_rows(g, grid, y, prev_row_start) do
+    case unplaced_single(g, prev_row_start, grid) do
+      nil ->
+        grid
+
+      row_start ->
+        reversed = Map.new(grid, fn {id, pos} -> {pos, id} end)
+        grid = Map.put(grid, row_start, {0, y})
+        grid = fill_row(g, grid, reversed, 1, y, row_start)
+        fill_rows(g, grid, y + 1, row_start)
+    end
+  end
+
+  defp fill_row(g, grid, reversed, x, y, left_id) do
+    case Map.get(reversed, {x, y - 1}) do
+      nil ->
+        grid
+
+      up_id ->
+        id = unplaced_common(g, left_id, up_id, grid)
+        grid = Map.put(grid, id, {x, y})
+        fill_row(g, grid, reversed, x + 1, y, id)
+    end
+  end
 end
 
 
@@ -88,5 +190,10 @@ tdata = """
 8-3
 """
 
-Day6.task1(data)
+Day6.task1(tdata) |> IO.inspect(label: "test1")
+Day6.task2(tdata) |> IO.inspect(label: "test2")
+
+known = [{1, {47, 30}}, {2, {29, 59}}, {3, {56, 35}}]
+Day6.task1(data) |> IO.inspect(label: "task1")
+Day6.task2(data, known, 2026) |> IO.inspect(label: "task2")
 ```
