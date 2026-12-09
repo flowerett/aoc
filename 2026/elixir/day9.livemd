@@ -1,0 +1,179 @@
+# Day9
+
+```elixir
+Mix.install([
+  {:kino_aoc, git: "https://github.com/ljgago/kino_aoc"}
+])
+```
+
+## Setup
+
+```elixir
+{:ok, data} = KinoAOC.download_puzzle("2026", "9", System.fetch_env!("LB_AOC_SECRET"))
+```
+
+## Solution
+
+```elixir
+defmodule Day9 do
+  @print_times %{
+    "|" => 2,
+    "-" => 3,
+    "F" => 5,
+    "7" => 7,
+    "L" => 11,
+    "J" => 13
+  }
+
+  @nbh [{-1, 0, :t}, {0, 1, :r}, {1, 0, :b}, {0, -1, :l}]
+
+  def parse(data) do
+    for {row, r} <- data |> String.split("\n", trim: true) |> Enum.with_index(),
+        {el, c} <- row |> String.graphemes() |> Enum.with_index(),
+        into: %{},
+        do: {{r, c}, el}
+  end
+
+  def solve(data) do
+    dd = parse(data)
+
+    propagate(dd)
+  end
+
+  def propagate(grid) do
+    to_place = Enum.filter(grid, fn {_, el} -> el == "." end)
+    n1 = length(to_place)
+
+    to_place
+    |> Enum.reduce(grid, fn {{r,c}, _el}, acc ->
+      Map.put(acc, {r,c}, decide(grid, r, c))
+    end)
+    |> finished?(n1)
+  end
+
+  def finished?(grid, n1) do
+    n2 = Enum.filter(grid, fn {_, el} -> el == "." end) |> length()
+
+    if n1 == n2, do: grid, else: propagate(grid)
+  end
+
+  def decide(grid, r, c) do
+    @nbh
+    |> Enum.map(fn {dr, dc, dir} ->
+      nb = grid[{r+dr, c+dc}]
+      must(nb, dir) || may(nb, dir)
+    end)
+    |> List.to_tuple()
+    |> place()
+  end
+
+  def may(el, :t), do: el in [".", "F", "7", "|"] && :may
+  def may(el, :r), do: el in [".", "-", "7", "J"] && :may
+  def may(el, :b), do: el in [".", "L", "J", "|"] && :may
+  def may(el, :l), do: el in [".", "-", "F", "L"] && :may
+
+  def must(el, :t), do: el in ["F", "7", "|"] && :must
+  def must(el, :r), do: el in ["-", "7", "J"] && :must
+  def must(el, :b), do: el in ["L", "J", "|"] && :must
+  def must(el, :l), do: el in ["-", "F", "L"] && :must
+
+  # t, r, b, l
+  def guess({:must, _, _, _}), do: ["L", "J", "|"]
+  def guess({_, :must, _, _}), do: ["F", "L", "-"]
+  def guess({_, _, :must, _}), do: ["F", "7", "|"]
+  def guess({_, _, _, :must}), do: ["7", "J", "-"]
+  def guess(_state), do: ["."]
+
+  # t, r, b, l
+  def place({false, a, b, false}) when a in [:may, :must] and b in [:may, :must], do: "F"
+  def place({_, :must, :must, _}), do: "F"
+
+  def place({false, false, a, b}) when a in [:may, :must] and b in [:may, :must], do: "7"
+  def place({_, _, :must, :must}), do: "7"
+
+  def place({a, b, false, false}) when a in [:may, :must] and b in [:may, :must], do: "L"
+  def place({:must, :must, _, _}), do: "L"
+
+  def place({a, false, false, b}) when a in [:may, :must] and b in [:may, :must], do: "J"
+  def place({:must, _, _, :must}), do: "J"
+
+  def place({false, a, false, b}) when a in [:may, :must] and b in [:may, :must], do: "-"
+  def place({_, :must, _, :must}), do: "-"
+
+  def place({a, false, b, false}) when a in [:may, :must] and b in [:may, :must], do: "|"
+  def place({:must, _, :must, _}), do: "|"
+
+  def place(_), do: "."
+
+  def calc_time(data) do
+    data
+    |> Enum.filter(fn {_, e} -> Map.has_key?(@print_times, e) end)
+    |> Enum.map(fn {{r, c}, e} ->
+        @print_times[e] * (1 + r + c*1000)
+    end)
+    |> Enum.sum()
+  end
+
+  def pp(grid) do
+    keys = Map.keys(grid)
+    max_r = keys |> Enum.max_by(&elem(&1, 0)) |> elem(0)
+    max_c = keys |> Enum.max_by(&elem(&1, 1)) |> elem(1)
+
+    for r <- 0..max_r, into: [] do
+      row = for c <- 0..max_c, into: "", do: grid[{r, c}]
+      row <> "\n"
+    end
+    |> IO.puts()
+  end
+end
+
+tdata = """
+...#..
+......
+F...F.
+L..7..
+......
+...#..
+"""
+
+tdata2 = """
+..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........
+"""
+
+# F-7#F7
+# L.....
+# F..JF.
+# L..7..
+# F.....
+# L-J#LJ
+
+# F7F-.....7
+# |||F..|L..
+# ..||FJL-..
+# ...LJF-..J
+# L..7#L..-7
+# F..JF-.F7|
+# |F7#L..|||
+# |||F...JLJ
+# ||||..---7
+# LJLJL----J
+
+# 290521
+# 662985
+
+# 1853455
+# 2663193
+
+grid = Day9.solve(tdata)
+Day9.calc_time(grid) |> IO.inspect(label: "res 1")
+Day9.pp(grid)
+```
